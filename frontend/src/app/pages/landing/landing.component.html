@@ -1,0 +1,305 @@
+<!-- Top Navbar -->
+<header class="site-nav">
+  <div class="container nav-inner">
+    <a class="nav-brand" routerLink="/">
+      <div class="brand-mark">PM</div>
+      <div class="brand-text">
+        <strong>Healthy Morning</strong>
+        <span>Dairy Farm</span>
+      </div>
+    </a>
+
+    <nav class="nav-links" [class.open]="mobileMenuOpen()">
+      <button type="button" (click)="scrollTo('products')">{{ 'nav.products' | t }}</button>
+      <button type="button" (click)="scrollTo('plans')">{{ 'nav.subscriptions' | t }}</button>
+      <button type="button" (click)="scrollTo('promise')">{{ 'nav.freshness' | t }}</button>
+      <button type="button" (click)="scrollTo('areas')">{{ 'nav.areas' | t }}</button>
+    </nav>
+
+    <div class="nav-actions">
+      <app-language-switcher></app-language-switcher>
+      @if (auth.currentUser(); as user) {
+        <button class="btn btn-soft btn-sm" (click)="goDashboard()">
+          {{ user.name }} ({{ user.role | titlecase }})
+        </button>
+        <button class="btn btn-outline btn-sm" (click)="auth.logout()">{{ 'nav.logout' | t }}</button>
+      } @else {
+        <a routerLink="/login" class="btn btn-outline btn-sm">{{ 'nav.login' | t }}</a>
+        <a routerLink="/signup" class="btn btn-primary btn-sm">{{ 'nav.signup' | t }}</a>
+      }
+      <button class="mobile-toggle" type="button" (click)="mobileMenuOpen.set(!mobileMenuOpen())" aria-label="Menu">
+        ☰
+      </button>
+    </div>
+  </div>
+</header>
+
+<!-- Hero Section -->
+<section class="hero">
+  <div class="container hero-grid">
+    <div class="hero-copy">
+      <div class="hero-pill">
+        <span class="pill-dot"></span>
+        {{ 'hero.badge' | t }}
+      </div>
+      <h1>{{ 'hero.title' | t }}</h1>
+      <p class="hero-sub">
+        {{ 'hero.sub' | t }}
+      </p>
+
+      <div class="hero-cta">
+        <button class="btn btn-primary btn-lg" (click)="orderOrLogin()">
+          {{ 'hero.ctaStart' | t }}
+        </button>
+        <button class="btn btn-outline btn-lg" (click)="scrollTo('products')">
+          {{ 'hero.ctaBrowse' | t }}
+        </button>
+      </div>
+
+      <div class="hero-timings">
+        <div class="timing-chip">
+          <span class="t-icon sky">🌅</span>
+          <div>
+            <strong>{{ 'hero.morningSlot' | t }}</strong>
+            <span>{{ farmInfo().delivery_timings?.morning }}</span>
+          </div>
+        </div>
+        <div class="timing-chip">
+          <span class="t-icon green">🌇</span>
+          <div>
+            <strong>{{ 'hero.eveningSlot' | t }}</strong>
+            <span>{{ farmInfo().delivery_timings?.evening }}</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="hero-media">
+      <div class="hero-img-card">
+        <img src="/images/hero-dairy.jpg" alt="Fresh glass bottles of PureMeadow farm milk, creamy curd, and artisan paneer" />
+        <div class="float-badge float-top">
+          <span class="fb-icon">🧪</span>
+          <div>
+            <strong>{{ farmInfo().stats?.lab_purity_score || 99.8 }}% Purity</strong>
+            <span>Zero preservatives</span>
+          </div>
+        </div>
+        <div class="float-badge float-bottom">
+          <span class="fb-icon">🏡</span>
+          <div>
+            <strong>{{ farmInfo().stats?.happy_families || 450 }}+ Families</strong>
+            <span>Served every morning</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Freshness Highlights Strip -->
+<section id="promise" class="promise-strip">
+  <div class="container promise-grid">
+    <div class="promise-item">
+      <div class="p-icon sky">❄️</div>
+      <div>
+        <h4>{{ 'promise.c1Title' | t }}</h4>
+        <p>{{ 'promise.c1Desc' | t }}</p>
+      </div>
+    </div>
+    <div class="promise-item">
+      <div class="p-icon green">🌿</div>
+      <div>
+        <h4>{{ 'promise.c2Title' | t }}</h4>
+        <p>{{ 'promise.c2Desc' | t }}</p>
+      </div>
+    </div>
+    <div class="promise-item">
+      <div class="p-icon sky">🫙</div>
+      <div>
+        <h4>{{ 'promise.c3Title' | t }}</h4>
+        <p>{{ 'promise.c3Desc' | t }}</p>
+      </div>
+    </div>
+    <div class="promise-item">
+      <div class="p-icon green">⏸️</div>
+      <div>
+        <h4>{{ 'promise.c4Title' | t }}</h4>
+        <p>{{ 'promise.c4Desc' | t }}</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Product Catalog Grid -->
+<section id="products" class="section">
+  <div class="container">
+    <div class="section-head">
+      <div>
+        <span class="eyebrow">{{ 'catalog.eyebrow' | t }}</span>
+        <h2>{{ 'catalog.title' | t }}</h2>
+        <p>{{ 'catalog.sub' | t }}</p>
+      </div>
+
+      <div class="catalog-search">
+        <input
+          type="text"
+          [placeholder]="'catalog.searchPlaceholder' | t"
+          [ngModel]="searchQuery()"
+          (ngModelChange)="searchQuery.set($event)"
+        />
+      </div>
+    </div>
+
+    <div class="category-bar">
+      @for (cat of categories(); track cat) {
+        <button
+          type="button"
+          class="cat-chip"
+          [class.active]="selectedCategory() === cat"
+          (click)="selectedCategory.set(cat)"
+        >
+          {{ (cat === 'All' ? 'status.All' : 'cat.' + cat) | t:cat }}
+        </button>
+      }
+    </div>
+
+    @if (loading()) {
+      <div class="empty-state">Loading today's fresh dairy catalog...</div>
+    } @else if (filteredProducts().length === 0) {
+      <div class="empty-state card">
+        <div class="empty-icon">🥛</div>
+        <strong>No products matched your filter.</strong>
+        <p>Try clearing the search term or choosing another category.</p>
+      </div>
+    } @else {
+      <div class="product-grid">
+        @for (p of filteredProducts(); track p.id) {
+          <article class="product-card card">
+            <div class="prod-img-wrap">
+              <img [src]="p.image_url || '/images/cow-milk.jpg'" [alt]="p.name" loading="lazy" />
+              <span class="prod-stock-badge" [class]="getStockBadgeClass(p.status)">
+                <span class="badge-dot"></span>
+                {{ 'status.' + p.status | t:p.status }}
+              </span>
+              <span class="prod-unit">{{ p.unit_size }}</span>
+            </div>
+            <div class="prod-body">
+              <span class="prod-cat">{{ 'cat.' + p.category | t:p.category }}</span>
+              <h3>{{ 'prod.' + p.name | t:p.name }}</h3>
+              <p class="prod-desc">{{ 'desc.' + p.name | t:p.description }}</p>
+              <div class="prod-foot">
+                <div class="prod-price">
+                  <strong class="mono-num">₹{{ p.price | number:'1.0-0' }}</strong>
+                  <span>/ {{ p.unit_size }}</span>
+                </div>
+                <button
+                  class="btn btn-sm"
+                  [class.btn-primary]="p.status !== 'Out of Stock'"
+                  [class.btn-outline]="p.status === 'Out of Stock'"
+                  [disabled]="p.status === 'Out of Stock'"
+                  (click)="orderOrLogin()"
+                >
+                  {{ p.status === 'Out of Stock' ? ('catalog.restocking' | t) : ('catalog.orderNow' | t) }}
+                </button>
+              </div>
+            </div>
+          </article>
+        }
+      </div>
+    }
+  </div>
+</section>
+
+<!-- Subscription Plans Preview -->
+<section id="plans" class="section plans-section">
+  <div class="container">
+    <div class="section-head center">
+      <div>
+        <span class="eyebrow">{{ 'plans.eyebrow' | t }}</span>
+        <h2>{{ 'plans.title' | t }}</h2>
+        <p>{{ 'plans.sub' | t }}</p>
+      </div>
+    </div>
+
+    <div class="plans-grid">
+      @for (plan of plans(); track plan.id; let i = $index) {
+        <article class="plan-card card" [class.featured]="i === 0">
+          <div class="plan-top">
+            <span class="plan-freq">{{ 'status.' + plan.frequency | t:plan.frequency }}</span>
+            @if (plan.badge) {
+              <span class="badge" [class.badge-success]="i === 0" [class.badge-info]="i !== 0">
+                {{ plan.badge }}
+              </span>
+            }
+          </div>
+          <h3>{{ 'plan.' + plan.name | t:plan.name }}</h3>
+          <p class="plan-desc">{{ plan.description }}</p>
+
+          <div class="plan-price-row">
+            <strong class="mono-num">₹{{ plan.monthly_price_estimate | number:'1.0-0' }}</strong>
+            <span>{{ 'plans.monthEst' | t }}</span>
+            <span class="save-pill">{{ 'plans.save' | t }} {{ plan.discount_percent }}%</span>
+          </div>
+
+          <ul class="plan-list">
+            @for (hl of plan.highlights; track hl) {
+              <li><span>✓</span> {{ hl }}</li>
+            }
+          </ul>
+
+          <button
+            class="btn w-full"
+            [class.btn-fresh]="i === 0"
+            [class.btn-soft]="i !== 0"
+            (click)="orderOrLogin()"
+          >
+            {{ 'plans.choose' | t }} {{ 'plan.' + plan.name | t:plan.name }}
+          </button>
+        </article>
+      }
+    </div>
+  </div>
+</section>
+
+<!-- Service Areas Banner -->
+<section id="areas" class="section">
+  <div class="container">
+    <div class="areas-card card">
+      <div class="areas-copy">
+        <span class="eyebrow">{{ 'areas.eyebrow' | t }}</span>
+        <h2>{{ 'areas.title' | t }}</h2>
+        <p>
+          Our insulated electric vans cover two chilled runs daily — <strong>{{ farmInfo().delivery_timings?.morning }}</strong>
+          and <strong>{{ farmInfo().delivery_timings?.evening }}</strong> — so your family always starts fresh.
+        </p>
+        <div class="area-chips">
+          @for (area of farmInfo().service_areas; track area) {
+            <span class="area-chip">📍 {{ area }}</span>
+          }
+        </div>
+      </div>
+      <div class="areas-cta">
+        <h3>{{ 'areas.ctaTitle' | t }}</h3>
+        <p>{{ 'areas.ctaSub' | t }}</p>
+        <div class="areas-btns">
+          <a routerLink="/signup" class="btn btn-fresh btn-lg">{{ 'areas.createBtn' | t }}</a>
+          <a routerLink="/login" class="btn btn-outline btn-lg">{{ 'areas.portalBtn' | t }}</a>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Footer -->
+<footer class="site-footer">
+  <div class="container footer-inner">
+    <div class="nav-brand">
+      <div class="brand-mark">PM</div>
+      <div class="brand-text">
+        <strong>PureMeadow Dairy Farm</strong>
+        <span>Freshness harvested daily since 2016</span>
+      </div>
+    </div>
+    <p class="text-muted">© 2026 PureMeadow Dairy Farm Management. Angular · FastAPI · MongoDB.</p>
+  </div>
+</footer>

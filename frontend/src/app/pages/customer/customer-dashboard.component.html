@@ -1,0 +1,774 @@
+<div class="dash-shell">
+  <!-- Sidebar -->
+  <aside class="dash-sidebar">
+    <a routerLink="/" class="dash-brand">
+      <div class="brand-mark">PM</div>
+      <div class="brand-text">
+        <strong>Healthy Morning</strong>
+        <span>{{ 'cust.portal' | t }}</span>
+      </div>
+    </a>
+
+    <nav class="dash-nav">
+      <button class="nav-item" [class.active]="activeTab() === 'shop'" (click)="activeTab.set('shop')">
+        <span class="nav-icon">🥛</span> {{ 'cust.browse' | t }}
+      </button>
+      <button class="nav-item" [class.active]="activeTab() === 'subscriptions'" (click)="activeTab.set('subscriptions')">
+        <span class="nav-icon">📅</span> {{ 'cust.subscriptions' | t }}
+        <span class="nav-count">{{ billing().active_subscriptions || 0 }}</span>
+      </button>
+      <button class="nav-item" [class.active]="activeTab() === 'orders'" (click)="activeTab.set('orders')">
+        <span class="nav-icon">🚚</span> {{ 'cust.orders' | t }}
+        <span class="nav-count">{{ orders().length }}</span>
+      </button>
+      <button class="nav-item" [class.active]="activeTab() === 'billing'" (click)="activeTab.set('billing')">
+        <span class="nav-icon">💳</span> {{ 'cust.billing' | t }}
+      </button>
+    </nav>
+
+    <div class="dash-user-card">
+      @if (auth.currentUser(); as u) {
+        <div class="user-meta">
+          <div class="avatar">{{ getInitials(u.name) }}</div>
+          <div>
+            <strong>{{ u.name }}</strong>
+            <small>{{ 'status.' + u.delivery_slot | t:u.delivery_slot }} · Customer</small>
+          </div>
+        </div>
+      }
+      <button class="btn btn-outline btn-sm" (click)="auth.logout()">{{ 'nav.signout' | t }}</button>
+    </div>
+  </aside>
+
+  <!-- Main Workspace -->
+  <main class="dash-main">
+    <div class="dash-header">
+      <div>
+        <h1>{{ 'cust.goodDay' | t }}, {{ auth.currentUser()?.name?.split(' ')?.[0] }}!</h1>
+        <p>{{ 'cust.subtitle' | t }}</p>
+      </div>
+      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+        <app-language-switcher></app-language-switcher>
+
+        <!-- Notification Bell & Dropdown -->
+        <div class="notif-wrap">
+          <button
+            type="button"
+            class="notif-btn"
+            (click)="toggleNotifPanel()"
+            aria-label="Order Notifications"
+          >
+            🔔
+            @if (unreadNotifCount() > 0) {
+              <span class="notif-badge">{{ unreadNotifCount() }}</span>
+            }
+          </button>
+
+          @if (notifOpen()) {
+            <div class="notif-panel">
+              <div class="notif-head">
+                <strong>Order Updates</strong>
+                @if (unreadNotifCount() > 0) {
+                  <button type="button" (click)="markAllRead()">Mark all read</button>
+                }
+              </div>
+
+              @if (notifications().length === 0) {
+                <div class="notif-empty">No updates yet. Order updates will appear here!</div>
+              } @else {
+                <div class="notif-list">
+                  @for (n of notifications(); track n.id) {
+                    <button
+                      type="button"
+                      class="notif-item"
+                      [class.unread]="!n.is_read"
+                      (click)="readNotification(n)"
+                    >
+                      <div class="notif-body">
+                        <strong>{{ n.title }}</strong>
+                        <p>{{ n.message }}</p>
+                        <small>{{ n.created_at | date:'short' }}</small>
+                      </div>
+                      @if (!n.is_read) {
+                        <span class="unread-dot"></span>
+                      }
+                    </button>
+                  }
+                </div>
+              }
+            </div>
+          }
+        </div>
+
+        <button class="btn btn-primary" (click)="cartOpen.set(true)">
+          🛒 {{ 'cust.cart' | t }} ({{ cartCount() }}) · ₹{{ cartSubtotal() | number:'1.0-0' }}
+        </button>
+      </div>
+    </div>
+
+    @if (message()) {
+      <div class="alert alert-success">{{ message() }}</div>
+    }
+    @if (errorMsg()) {
+      <div class="alert alert-danger">{{ errorMsg() }}</div>
+    }
+
+    <!-- KPI Strip (All Actionable!) -->
+    <section class="kpi-grid">
+      <button type="button" class="kpi-card kpi-action" (click)="activeTab.set('subscriptions')">
+        <div class="kpi-top">
+          <span>{{ 'cust.activeSubs' | t }}</span>
+          <span class="kpi-icon" style="background:var(--green-50);">📅</span>
+        </div>
+        <div class="kpi-value">{{ billing().active_subscriptions || 0 }}</div>
+        <div class="kpi-sub kpi-link">{{ 'cust.managePlans' | t }}</div>
+      </button>
+
+      <button type="button" class="kpi-card kpi-action" (click)="activeTab.set('billing')">
+        <div class="kpi-top">
+          <span>{{ 'cust.monthlySpend' | t }}</span>
+          <span class="kpi-icon" style="background:var(--sky-50);">🧾</span>
+        </div>
+        <div class="kpi-value">₹{{ billing().monthly_total || 0 | number:'1.0-0' }}</div>
+        <div class="kpi-sub kpi-link">{{ 'cust.viewBill' | t }}</div>
+      </button>
+
+      <button type="button" class="kpi-card kpi-action" (click)="activeTab.set('billing')">
+        <div class="kpi-top">
+          <span>{{ 'cust.pendingDues' | t }}</span>
+          <span class="kpi-icon" style="background:var(--amber-50);">⏳</span>
+        </div>
+        <div class="kpi-value">₹{{ billing().pending_dues || 0 | number:'1.0-0' }}</div>
+        <div class="kpi-sub" [class.kpi-link-amber]="(billing().pending_dues || 0) > 0">
+          {{ (billing().pending_dues || 0) > 0 ? ('cust.payDuesNow' | t) : ('cust.allSettled' | t) }}
+        </div>
+      </button>
+
+      <div class="kpi-card kpi-action kpi-wallet" (click)="openWalletModal()" role="button" tabindex="0" (keydown.enter)="openWalletModal()">
+        <div class="kpi-top">
+          <span>{{ 'cust.dairyWallet' | t }}</span>
+          <span class="kpi-icon" style="background:var(--green-50);">👛</span>
+        </div>
+        <div class="kpi-wallet-row">
+          <div class="kpi-value">₹{{ billing().wallet_balance || 0 | number:'1.0-0' }}</div>
+          <span class="wallet-add-pill">{{ 'cust.addMoney' | t }}</span>
+        </div>
+        <div class="kpi-sub kpi-link-green">{{ 'cust.walletSub' | t }}</div>
+      </div>
+    </section>
+
+    <!-- TAB 1: BROWSE & ORDER -->
+    @if (activeTab() === 'shop') {
+      <div class="shop-toolbar">
+        <div class="pill-tabs">
+          @for (cat of categories(); track cat) {
+            <button [class.active]="selectedCategory() === cat" (click)="selectedCategory.set(cat)">
+              {{ (cat === 'All' ? 'status.All' : 'cat.' + cat) | t:cat }}
+            </button>
+          }
+        </div>
+        <input
+          type="text"
+          class="search-input"
+          [placeholder]="'cust.search' | t"
+          [ngModel]="searchQuery()"
+          (ngModelChange)="searchQuery.set($event)"
+        />
+      </div>
+
+      <div class="cust-product-grid">
+        @for (p of filteredProducts(); track p.id) {
+          <article class="cust-prod card">
+            <div class="img-box">
+              <img [src]="p.image_url || '/images/cow-milk.jpg'" [alt]="p.name" />
+              <span class="stock-pos" [class]="getStockClass(p.status)">
+                <span class="badge-dot"></span> {{ 'status.' + p.status | t:p.status }}
+              </span>
+              <span class="qty-pill">{{ p.stock_qty }} {{ 'sk.left' | t }}</span>
+            </div>
+            <div class="prod-content">
+              <span class="cat-lbl">{{ 'cat.' + p.category | t:p.category }} · {{ p.unit_size }}</span>
+              <h3>{{ 'prod.' + p.name | t:p.name }}</h3>
+              <p>{{ 'desc.' + p.name | t:p.description }}</p>
+              <div class="price-line">
+                <strong class="mono-num">₹{{ p.price | number:'1.0-0' }}</strong>
+                <span>Exp: {{ p.expiry_date }}</span>
+              </div>
+              <div class="btn-row">
+                <button
+                  class="btn btn-sm"
+                  [class.btn-primary]="getCartItemQty(p.id) === 0"
+                  [class.btn-fresh]="getCartItemQty(p.id) > 0"
+                  [disabled]="p.stock_qty <= 0"
+                  (click)="addToCart(p)"
+                >
+                  @if (getCartItemQty(p.id) > 0) {
+                    ✓ {{ 'cust.inCart' | t }} ({{ getCartItemQty(p.id) }}) +
+                  } @else {
+                    {{ 'cust.addToCart' | t }}
+                  }
+                </button>
+                <button class="btn btn-soft btn-sm" (click)="openSubscribeModal(p)">
+                  {{ 'cust.subscribe' | t }}
+                </button>
+              </div>
+            </div>
+          </article>
+        }
+      </div>
+    }
+
+    <!-- TAB 2: SUBSCRIPTIONS -->
+    @if (activeTab() === 'subscriptions') {
+      <div class="card card-pad">
+        <div class="section-heading">
+          <h2>My Recurring Subscriptions</h2>
+          <button class="btn btn-fresh btn-sm" (click)="activeTab.set('shop')">+ Add New Subscription</button>
+        </div>
+
+        @if (subscriptions().length === 0) {
+          <div class="empty-state">
+            <div class="empty-icon">📅</div>
+            <strong>No subscriptions yet</strong>
+            <p>Subscribe to daily or alternate-day milk from the catalog to save up to 10%.</p>
+          </div>
+        } @else {
+          <div class="sub-list">
+            @for (sub of subscriptions(); track sub.id) {
+              <div class="sub-item">
+                <div class="sub-info">
+                  <div class="sub-title-row">
+                    <h3>{{ sub.product_name }} ({{ sub.unit_size }})</h3>
+                    <span class="badge" [class.badge-success]="sub.status === 'active'" [class.badge-warning]="sub.status === 'paused'">
+                      {{ sub.status | titlecase }}
+                    </span>
+                    <span class="badge badge-info">{{ sub.discount_percent }}% Saved</span>
+                  </div>
+                  <p class="text-muted">
+                    {{ sub.qty }} unit(s) · <strong>{{ sub.frequency }}</strong> · Started {{ sub.start_date }} · ₹{{ sub.unit_price }}/unit
+                  </p>
+                </div>
+
+                <div class="sub-controls">
+                  <select
+                    [ngModel]="sub.delivery_slot"
+                    (ngModelChange)="changeSubSlot(sub, $event)"
+                    class="slot-select"
+                  >
+                    <option value="Morning">Morning Slot</option>
+                    <option value="Evening">Evening Slot</option>
+                  </select>
+                  <button
+                    class="btn btn-sm"
+                    [class.btn-outline]="sub.status === 'active'"
+                    [class.btn-fresh]="sub.status === 'paused'"
+                    (click)="toggleSub(sub)"
+                  >
+                    {{ sub.status === 'active' ? 'Pause' : 'Resume' }}
+                  </button>
+                  <button class="btn btn-danger-soft btn-sm" (click)="cancelSub(sub)">Cancel</button>
+                </div>
+              </div>
+            }
+          </div>
+        }
+      </div>
+    }
+
+    <!-- TAB 3: ORDERS & TRACKING -->
+    @if (activeTab() === 'orders') {
+      <div class="orders-stack">
+        @if (orders().length === 0) {
+          <div class="card empty-state">
+            <div class="empty-icon">📦</div>
+            <strong>No orders placed yet</strong>
+            <p>Browse our fresh dairy catalog and place your first order.</p>
+          </div>
+        } @else {
+          @for (o of orders(); track o.id) {
+            <article class="card card-pad order-card">
+              <div class="order-top">
+                <div>
+                  <div class="order-id-line">
+                    <strong>{{ o.order_number }}</strong>
+                    <span class="badge badge-info">{{ o.order_type === 'subscription' ? 'Subscription' : 'One-Time' }}</span>
+                    <span class="badge badge-neutral">{{ o.delivery_slot }} Slot</span>
+                    <span class="badge" [class.badge-success]="o.payment_status === 'Paid'" [class.badge-warning]="o.payment_status !== 'Paid'">
+                      {{ o.payment_status }}
+                    </span>
+                  </div>
+                  <small class="text-muted">Placed {{ o.created_at | date:'medium' }} · {{ o.delivery_address }}</small>
+                </div>
+                <div class="order-right">
+                  <strong class="mono-num order-total">₹{{ o.total_amount | number:'1.2-2' }}</strong>
+                  <div class="order-btns">
+                    <button class="btn btn-outline btn-sm" (click)="invoiceOrder.set(o)">{{ 'cust.viewInvoice' | t }}</button>
+                    @if (o.payment_status !== 'Paid' && o.status !== 'Cancelled') {
+                      <button class="btn btn-fresh btn-sm" (click)="payOrder(o)">{{ 'cust.payNow' | t }}</button>
+                    }
+                    @if (o.status === 'Pending') {
+                      <button class="btn btn-danger-soft btn-sm" [disabled]="busy()" (click)="cancelOrder(o)">
+                        {{ 'cust.cancel' | t }} Order
+                      </button>
+                    }
+                  </div>
+                  @if (o.status === 'Packed' || o.status === 'Out for Delivery') {
+                    <small class="cancel-locked-note">Cancellation closed (already {{ o.status | lowercase }})</small>
+                  }
+                </div>
+              </div>
+
+              <div class="order-items-line">
+                @for (it of o.items; track it.product_id) {
+                  <span class="item-chip">{{ it.qty }}× {{ it.name }} ({{ it.unit_size }})</span>
+                }
+              </div>
+
+              <!-- Live Status Stepper -->
+              @if (o.status !== 'Cancelled') {
+                <div class="stepper">
+                  @for (step of trackingSteps; track step; let idx = $index) {
+                    <div class="step" [class.done]="getStepIndex(o.status) >= idx" [class.current]="o.status === step">
+                      <div class="step-dot">{{ getStepIndex(o.status) > idx ? '✓' : idx + 1 }}</div>
+                      <span>{{ step }}</span>
+                    </div>
+                  }
+                </div>
+              } @else {
+                <span class="badge badge-danger">Order Cancelled</span>
+              }
+            </article>
+          }
+        }
+      </div>
+    }
+
+    <!-- TAB 4: BILLING & DELIVERY SCHEDULE -->
+    @if (activeTab() === 'billing') {
+      <div class="billing-grid">
+        <div class="card card-pad">
+          <div class="section-heading">
+            <h2>Monthly Billing Summary ({{ billing().month }})</h2>
+            <button type="button" class="btn btn-fresh btn-sm" (click)="openWalletModal()">
+              👛 + Add Money (Bal: ₹{{ billing().wallet_balance || 0 | number:'1.0-0' }})
+            </button>
+          </div>
+          <div class="bill-stats">
+            <div><span>Total Billed</span><strong class="mono-num">₹{{ billing().monthly_total | number:'1.2-2' }}</strong></div>
+            <div><span>Total Paid</span><strong class="mono-num" style="color:var(--green-600);">₹{{ billing().total_paid | number:'1.2-2' }}</strong></div>
+            <div><span>Pending Dues</span><strong class="mono-num" style="color:var(--amber-600);">₹{{ billing().pending_dues | number:'1.2-2' }}</strong></div>
+          </div>
+
+          <div class="section-heading" style="margin:18px 0 10px;">
+            <h4>Unpaid Dues</h4>
+            @if (billing().unpaid_orders?.length > 1) {
+              <button class="btn btn-primary btn-sm" (click)="payAllDues()">
+                Pay All via UPI QR (₹{{ billing().pending_dues | number:'1.2-2' }})
+              </button>
+            }
+          </div>
+          @if (!billing().unpaid_orders?.length) {
+            <div class="alert alert-success">All caught up! No pending dues right now.</div>
+          } @else {
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr><th>Order #</th><th>Slot</th><th>Amount</th><th>Action</th></tr>
+                </thead>
+                <tbody>
+                  @for (u of billing().unpaid_orders; track u.id) {
+                    <tr>
+                      <td><strong>{{ u.order_number }}</strong></td>
+                      <td>{{ u.delivery_slot }}</td>
+                      <td class="mono-num">₹{{ u.total_amount | number:'1.2-2' }}</td>
+                      <td><button class="btn btn-fresh btn-sm" (click)="payOrder(u)">Pay Now</button></td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+        </div>
+
+        <div class="card card-pad">
+          <div class="section-heading">
+            <h2>Delivery Schedule &amp; Address</h2>
+          </div>
+          <form (ngSubmit)="saveProfile()">
+            <div class="field">
+              <label>Preferred Delivery Slot</label>
+              <select name="slot" [(ngModel)]="profileForm.delivery_slot">
+                <option value="Morning">Morning (5:30 AM – 7:30 AM)</option>
+                <option value="Evening">Evening (5:00 PM – 7:30 PM)</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>Phone Number</label>
+              <input name="phone" [(ngModel)]="profileForm.phone" required />
+            </div>
+            <div class="field">
+              <label>Delivery Address</label>
+              <textarea name="address" rows="3" [(ngModel)]="profileForm.address" required></textarea>
+            </div>
+            <button type="submit" class="btn btn-primary">Save Delivery Preferences</button>
+          </form>
+        </div>
+      </div>
+    }
+  </main>
+</div>
+
+<!-- Cart Drawer / Modal -->
+@if (cartOpen()) {
+  <div class="modal-backdrop" (click)="cartOpen.set(false)">
+    <div class="modal-panel" (click)="$event.stopPropagation()">
+      <div class="modal-header">
+        <h3>Your Dairy Cart ({{ cartCount() }})</h3>
+        <button class="icon-close" (click)="cartOpen.set(false)">✕</button>
+      </div>
+
+      @if (cart().length === 0) {
+        <div class="empty-state">
+          <div class="empty-icon">🛒</div>
+          <p>Your cart is empty. Add fresh milk, curd, or paneer!</p>
+        </div>
+      } @else {
+        <div class="cart-list">
+          @for (entry of cart(); track entry.product.id) {
+            <div class="cart-row">
+              <div>
+                <strong>{{ entry.product.name }}</strong>
+                <small class="text-muted">{{ entry.product.unit_size }} · ₹{{ entry.product.price }}</small>
+              </div>
+              <div class="qty-stepper">
+                <button (click)="updateCartQty(entry.product.id, -1)">−</button>
+                <span>{{ entry.qty }}</span>
+                <button (click)="updateCartQty(entry.product.id, 1)">+</button>
+              </div>
+              <strong class="mono-num">₹{{ entry.product.price * entry.qty | number:'1.0-0' }}</strong>
+            </div>
+          }
+        </div>
+
+        <div class="form-grid" style="margin-top:14px;">
+          <div class="field">
+            <label>Order Type</label>
+            <select [(ngModel)]="orderType">
+              <option value="one_time">One-Time Order</option>
+              <option value="subscription">Subscription Order (Save 10%)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Delivery Slot</label>
+            <select [(ngModel)]="checkoutSlot">
+              <option value="Morning">Morning (5:30–7:30 AM)</option>
+              <option value="Evening">Evening (5:00–7:30 PM)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="field">
+          <label>Payment Method</label>
+          <select [(ngModel)]="checkoutPayment">
+            <option value="Monthly Bill">Monthly Bill (Pay later)</option>
+            <option value="Wallet">Dairy Wallet (Bal: ₹{{ billing().wallet_balance || 0 | number:'1.0-0' }})</option>
+            <option value="UPI / Online">UPI / Online (Paid now)</option>
+            <option value="Cash on Delivery">Cash on Delivery</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label>Delivery Address</label>
+          <input [(ngModel)]="checkoutAddress" />
+        </div>
+
+        <div class="field">
+          <label>Delivery Notes (optional)</label>
+          <input [(ngModel)]="checkoutNotes" placeholder="Leave in porch bag, ring bell once..." />
+        </div>
+
+        <div class="cart-totals">
+          <div><span>Subtotal</span><span>₹{{ cartSubtotal() | number:'1.2-2' }}</span></div>
+          @if (getCartDiscount() > 0) {
+            <div style="color:var(--green-600);"><span>Subscription Discount (10%)</span><span>−₹{{ getCartDiscount() | number:'1.2-2' }}</span></div>
+          }
+          <div class="grand"><span>Total</span><span>₹{{ cartSubtotal() - getCartDiscount() | number:'1.2-2' }}</span></div>
+        </div>
+
+        <button class="btn btn-fresh btn-lg" style="width:100%;" [disabled]="busy()" (click)="placeOrder()">
+          @if (busy()) {
+            Placing Order...
+          } @else if (checkoutPayment === 'UPI / Online') {
+            Proceed to UPI QR Payment (₹{{ cartSubtotal() - getCartDiscount() | number:'1.2-2' }})
+          } @else {
+            Confirm &amp; Place Order
+          }
+        </button>
+      }
+    </div>
+  </div>
+}
+
+<!-- Subscribe Modal -->
+@if (subModalProduct(); as sp) {
+  <div class="modal-backdrop" (click)="subModalProduct.set(null)">
+    <div class="modal-panel" (click)="$event.stopPropagation()">
+      <div class="modal-header">
+        <h3>Subscribe to {{ sp.name }}</h3>
+        <button class="icon-close" (click)="subModalProduct.set(null)">✕</button>
+      </div>
+      <p class="text-muted" style="margin-top:0;">{{ sp.unit_size }} · ₹{{ sp.price }}/unit — Enjoy automatic recurring discounts!</p>
+      <div class="form-grid">
+        <div class="field">
+          <label>Quantity per delivery</label>
+          <input type="number" min="1" max="20" [(ngModel)]="subQty" />
+        </div>
+        <div class="field">
+          <label>Frequency</label>
+          <select [(ngModel)]="subFreq">
+            <option value="Daily">Daily (Save 10%)</option>
+            <option value="Alternate-Day">Alternate-Day (Save 7%)</option>
+            <option value="Weekly">Weekly (Save 15%)</option>
+          </select>
+        </div>
+      </div>
+      <div class="field">
+        <label>Delivery Slot</label>
+        <select [(ngModel)]="subSlot">
+          <option value="Morning">Morning (5:30 AM – 7:30 AM)</option>
+          <option value="Evening">Evening (5:00 PM – 7:30 PM)</option>
+        </select>
+      </div>
+      <button class="btn btn-fresh btn-lg" style="width:100%;" [disabled]="busy()" (click)="confirmSubscription()">
+        Start Subscription
+      </button>
+    </div>
+  </div>
+}
+
+<!-- Invoice Modal -->
+@if (invoiceOrder(); as inv) {
+  <div class="modal-backdrop" (click)="invoiceOrder.set(null)">
+    <div class="modal-panel" (click)="$event.stopPropagation()">
+      <div class="modal-header">
+        <h3>Invoice · {{ inv.order_number }}</h3>
+        <button class="icon-close" (click)="invoiceOrder.set(null)">✕</button>
+      </div>
+      <div class="invoice-meta">
+        <p><strong>Customer:</strong> {{ inv.customer_name }} ({{ inv.customer_phone }})</p>
+        <p><strong>Address:</strong> {{ inv.delivery_address }}</p>
+        <p><strong>Date:</strong> {{ inv.created_at | date:'medium' }} · <strong>Slot:</strong> {{ inv.delivery_slot }}</p>
+        <p><strong>Payment:</strong> {{ inv.payment_method }} · <span class="badge" [class.badge-success]="inv.payment_status === 'Paid'" [class.badge-warning]="inv.payment_status !== 'Paid'">{{ inv.payment_status }}</span></p>
+        @if (inv.payment_reference) {
+          <p><strong>Payment Ref / UTR:</strong> <span class="mono-num">{{ inv.payment_reference }}</span></p>
+        }
+      </div>
+      <table class="data-table">
+        <thead>
+          <tr><th>Item</th><th>Qty</th><th>Rate</th><th class="text-right">Total</th></tr>
+        </thead>
+        <tbody>
+          @for (it of inv.items; track it.product_id) {
+            <tr>
+              <td>{{ it.name }} ({{ it.unit_size }})</td>
+              <td>{{ it.qty }}</td>
+              <td class="mono-num">₹{{ it.unit_price }}</td>
+              <td class="text-right mono-num">₹{{ it.line_total | number:'1.2-2' }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+      <div class="cart-totals" style="margin-top:14px;">
+        <div><span>Subtotal</span><span>₹{{ inv.subtotal | number:'1.2-2' }}</span></div>
+        @if (inv.discount_amount > 0) {
+          <div style="color:var(--green-600);"><span>Discount</span><span>−₹{{ inv.discount_amount | number:'1.2-2' }}</span></div>
+        }
+        <div class="grand"><span>Total Payable</span><span>₹{{ inv.total_amount | number:'1.2-2' }}</span></div>
+      </div>
+      <div style="display:flex;gap:10px;justify-content:flex-end;">
+        <button class="btn btn-outline" (click)="printInvoice()">Print Invoice</button>
+        <button class="btn btn-primary" (click)="invoiceOrder.set(null)">Close</button>
+      </div>
+    </div>
+  </div>
+}
+
+<!-- Add Money to Dairy Wallet Modal -->
+@if (walletModalOpen()) {
+  <div class="modal-backdrop" (click)="walletModalOpen.set(false)">
+    <div class="modal-panel" style="max-width:430px;" (click)="$event.stopPropagation()">
+      <div class="modal-header">
+        <div>
+          <h3>Add Money to Dairy Wallet</h3>
+          <small class="text-muted">Use wallet credit for 1-tap checkout on milk &amp; dairy orders.</small>
+        </div>
+        <button class="icon-close" (click)="walletModalOpen.set(false)">✕</button>
+      </div>
+
+      <div class="wallet-balance-box">
+        <span>Current Balance</span>
+        <strong class="mono-num">₹{{ billing().wallet_balance || 0 | number:'1.2-2' }}</strong>
+      </div>
+
+      <div class="wallet-preset-label">Quick Select Amount</div>
+      <div class="wallet-presets">
+        @for (amt of walletPresets; track amt) {
+          <button
+            type="button"
+            class="preset-chip"
+            [class.active]="walletTopupAmount === amt"
+            (click)="walletTopupAmount = amt"
+          >
+            +₹{{ amt }}
+          </button>
+        }
+      </div>
+
+      <div class="field">
+        <label>Or Enter Custom Amount (₹10 – ₹50,000)</label>
+        <input
+          type="number"
+          min="10"
+          max="50000"
+          [(ngModel)]="walletTopupAmount"
+          placeholder="500"
+        />
+      </div>
+
+      <button
+        type="button"
+        class="btn btn-fresh btn-lg"
+        style="width:100%;"
+        (click)="proceedWalletTopup()"
+      >
+        Proceed to UPI QR Top-Up (₹{{ walletTopupAmount || 0 | number:'1.0-0' }})
+      </button>
+    </div>
+  </div>
+}
+
+<!-- Floating Toast Notification (Always visible on scroll) -->
+@if (floatingToast(); as ft) {
+  <div class="floating-toast" [class.toast-error]="ft.type === 'error'" role="status" aria-live="polite">
+    <span class="toast-icon">{{ ft.type === 'error' ? '⚠️' : '✓' }}</span>
+    <span class="toast-text">{{ ft.text }}</span>
+    @if (ft.showCartBtn) {
+      <button type="button" class="toast-cta" (click)="cartOpen.set(true); dismissToast()">
+        View Cart ({{ cartCount() }})
+      </button>
+    }
+    <button type="button" class="toast-close" (click)="dismissToast()" aria-label="Dismiss">✕</button>
+  </div>
+}
+
+<!-- UPI QR Payment Modal (with Auto-Verification Polling) -->
+@if (upiModal(); as um) {
+  <div class="modal-backdrop" (click)="closeUpiModal()">
+    <div class="modal-panel upi-modal" (click)="$event.stopPropagation()">
+      <div class="modal-header">
+        <div>
+          <h3>{{ um.title }}</h3>
+          <small class="text-muted">{{ um.subtitle }}</small>
+        </div>
+        <button class="icon-close" (click)="closeUpiModal()">✕</button>
+      </div>
+
+      @if (upiPaymentStatus() === 'paid') {
+        <div class="upi-verified-box">
+          <div class="verified-ring">✓</div>
+          <h3>Payment Verified Automatically!</h3>
+          @if (um.mode === 'wallet_topup') {
+            <p><strong>₹{{ um.amount | number:'1.2-2' }}</strong> has been added to your Dairy Wallet!</p>
+          } @else {
+            <p>Your bill of <strong>₹{{ um.amount | number:'1.2-2' }}</strong> has been settled.</p>
+          }
+          <div class="verified-meta">
+            <div><span>UTR / Reference</span><strong class="mono-num">{{ upiVerifiedUtr() }}</strong></div>
+            <div><span>Verified By</span><strong>{{ upiVerifiedBy() }}</strong></div>
+          </div>
+          <button class="btn btn-fresh btn-lg" style="width:100%;margin-top:14px;" (click)="closeUpiModal()">
+            Done
+          </button>
+        </div>
+      } @else {
+        <div class="upi-amount-banner">
+          <span>Amount Payable</span>
+          <strong class="mono-num">₹{{ um.amount | number:'1.2-2' }}</strong>
+        </div>
+
+        <div class="upi-poll-banner">
+          <span class="pulse-dot"></span>
+          <div>
+            <strong>Waiting for automatic bank confirmation...</strong>
+            <small>Session <code class="mono-num">{{ upiSessionId() || '...' }}</code> · checking every 2s</small>
+          </div>
+        </div>
+
+        <div class="upi-qr-card">
+          @if (upiQrDataUrl()) {
+            <img [src]="upiQrDataUrl()" alt="UPI Payment QR Code" class="upi-qr-img" />
+          } @else {
+            <div class="upi-qr-loading">Generating QR code...</div>
+          }
+          <p class="upi-scan-hint">Scan with any UPI app to pay</p>
+          <div class="upi-apps">
+            <span>GPay</span>
+            <span>PhonePe</span>
+            <span>Paytm</span>
+            <span>BHIM</span>
+          </div>
+        </div>
+
+        <div class="upi-id-row">
+          <div>
+            <small>Merchant UPI ID</small>
+            <strong class="mono-num">{{ upiConfig().upi_id }}</strong>
+          </div>
+          <button type="button" class="btn btn-soft btn-sm" (click)="copyUpiId()">
+            {{ upiCopied() ? 'Copied ✓' : 'Copy ID' }}
+          </button>
+        </div>
+
+        @if (upiSimulationEnabled() && upiSessionId()) {
+          <button
+            type="button"
+            class="btn btn-fresh"
+            style="width:100%;margin-bottom:10px;"
+            [disabled]="busy()"
+            (click)="simulateBankScanPayment()"
+          >
+            ⚡ Simulate Bank Scan Webhook (Test Auto-Verify)
+          </button>
+        }
+
+        <a [href]="upiDeepLink()" class="btn btn-outline btn-sm" style="width:100%;margin-bottom:12px;">
+          📱 Open in UPI App (Mobile)
+        </a>
+
+        <details class="manual-utr-box">
+          <summary>Paid via static UPI? Enter UTR manually</summary>
+          <div class="field" style="margin:10px 0;">
+            <label>UPI Transaction / UTR Reference</label>
+            <input
+              [(ngModel)]="upiRefInput"
+              placeholder="e.g. 435912345678"
+            />
+          </div>
+          <button class="btn btn-primary btn-sm" style="width:100%;" [disabled]="busy()" (click)="confirmUpiPayment('UPI / Online')">
+            Confirm Payment Manually
+          </button>
+        </details>
+
+        @if (um.mode !== 'cart_checkout' && (billing().wallet_balance || 0) >= um.amount) {
+          <button class="btn btn-soft btn-sm" style="width:100%;margin-top:10px;" [disabled]="busy()" (click)="confirmUpiPayment('Wallet')">
+            Pay via Dairy Wallet (Bal: ₹{{ billing().wallet_balance | number:'1.0-0' }})
+          </button>
+        }
+
+        <p class="upi-disclaimer">
+          Connect Razorpay/Cashfree/PhonePe PG webhooks to <code>/api/payments/webhook</code> for live bank auto-verification.
+        </p>
+      }
+    </div>
+  </div>
+}

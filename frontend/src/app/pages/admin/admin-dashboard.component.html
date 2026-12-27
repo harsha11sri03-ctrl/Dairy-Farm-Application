@@ -1,0 +1,460 @@
+<div class="dash-shell">
+  <!-- Sidebar -->
+  <aside class="dash-sidebar">
+    <a routerLink="/" class="dash-brand">
+      <div class="brand-mark">PM</div>
+      <div class="brand-text">
+        <strong>Healthy Morning</strong>
+        <span>{{ 'adm.control' | t }}</span>
+      </div>
+    </a>
+
+    <nav class="dash-nav">
+      <button class="nav-item" [class.active]="activeTab() === 'overview'" (click)="switchTab('overview')">
+        <span class="nav-icon">📊</span> {{ 'adm.overview' | t }}
+      </button>
+      <button class="nav-item" [class.active]="activeTab() === 'products'" (click)="switchTab('products')">
+        <span class="nav-icon">🏷️</span> {{ 'adm.products' | t }}
+      </button>
+      <button class="nav-item" [class.active]="activeTab() === 'users'" (click)="switchTab('users')">
+        <span class="nav-icon">👥</span> {{ 'adm.users' | t }}
+      </button>
+      <button class="nav-item" [class.active]="activeTab() === 'reports'" (click)="switchTab('reports')">
+        <span class="nav-icon">📑</span> {{ 'adm.reports' | t }}
+      </button>
+    </nav>
+
+    <div class="dash-user-card">
+      @if (auth.currentUser(); as u) {
+        <div class="user-meta">
+          <div class="avatar">{{ getInitials(u.name) }}</div>
+          <div>
+            <strong>{{ u.name }}</strong>
+            <small>{{ 'adm.roleLabel' | t }}</small>
+          </div>
+        </div>
+      }
+      <button class="btn btn-outline btn-sm" (click)="auth.logout()">{{ 'nav.signout' | t }}</button>
+    </div>
+  </aside>
+
+  <!-- Main Workspace -->
+  <main class="dash-main">
+    <div class="dash-header">
+      <div>
+        <h1>{{ 'adm.title' | t }}</h1>
+        <p>{{ 'adm.sub' | t }}</p>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+        <app-language-switcher></app-language-switcher>
+        <button class="btn btn-outline btn-sm" (click)="skModalOpen.set(true)">{{ 'adm.newSk' | t }}</button>
+        <button class="btn btn-primary btn-sm" (click)="openAddProduct()">{{ 'adm.addProd' | t }}</button>
+      </div>
+    </div>
+
+    @if (message()) {
+      <div class="alert alert-success">{{ message() }}</div>
+    }
+    @if (errorMsg()) {
+      <div class="alert alert-danger">{{ errorMsg() }}</div>
+    }
+
+    <!-- KPI Strip (All Clickable!) -->
+    <section class="kpi-grid">
+      <button type="button" class="kpi-card kpi-action" (click)="switchTab('reports')">
+        <div class="kpi-top">
+          <span>{{ 'adm.kpiMonthlyRev' | t }}</span>
+          <span class="kpi-icon" style="background:var(--green-50);">💰</span>
+        </div>
+        <div class="kpi-value">₹{{ overview().kpis.monthly_revenue | number:'1.0-0' }}</div>
+        <div class="kpi-sub kpi-link-green">{{ 'adm.kpiToday' | t }}: ₹{{ overview().kpis.daily_revenue | number:'1.0-0' }} →</div>
+      </button>
+      <button type="button" class="kpi-card kpi-action" (click)="switchTab('overview')">
+        <div class="kpi-top">
+          <span>{{ 'adm.kpiLitersSold' | t }}</span>
+          <span class="kpi-icon" style="background:var(--sky-50);">🥛</span>
+        </div>
+        <div class="kpi-value">{{ overview().kpis.total_liters_sold }} L</div>
+        <div class="kpi-sub kpi-link">{{ overview().kpis.active_subscriptions }} {{ 'adm.kpiActiveSubs' | t }} →</div>
+      </button>
+      <button type="button" class="kpi-card kpi-action" (click)="switchTab('users'); filterUsers('customer')">
+        <div class="kpi-top">
+          <span>{{ 'adm.kpiActiveCust' | t }}</span>
+          <span class="kpi-icon" style="background:var(--green-50);">👥</span>
+        </div>
+        <div class="kpi-value">{{ overview().kpis.active_customers }}</div>
+        <div class="kpi-sub kpi-link-green">{{ overview().kpis.active_storekeepers }} {{ 'sk.roleLabel' | t }} →</div>
+      </button>
+      <button type="button" class="kpi-card kpi-action" (click)="switchTab('products')">
+        <div class="kpi-top">
+          <span>{{ 'adm.kpiPendingAlerts' | t }}</span>
+          <span class="kpi-icon" style="background:var(--amber-50);">🔔</span>
+        </div>
+        <div class="kpi-value">{{ overview().kpis.pending_orders }} / {{ overview().kpis.low_stock_alerts }}</div>
+        <div class="kpi-sub" [class.kpi-link-amber]="overview().kpis.low_stock_alerts > 0 || overview().kpis.unpaid_dues > 0">
+          {{ 'adm.kpiUnpaidDues' | t }}: ₹{{ overview().kpis.unpaid_dues | number:'1.0-0' }} →
+        </div>
+      </button>
+    </section>
+
+    <!-- TAB 1: OVERVIEW ANALYTICS -->
+    @if (activeTab() === 'overview') {
+      <div class="charts-grid">
+        <div class="card card-pad">
+          <div class="section-heading">
+            <h3>{{ 'adm.chartRevTitle' | t }}</h3>
+          </div>
+          <div class="chart-box">
+            <canvas #revenueChart></canvas>
+          </div>
+        </div>
+        <div class="card card-pad">
+          <div class="section-heading">
+            <h3>{{ 'adm.chartCatTitle' | t }}</h3>
+          </div>
+          <div class="chart-box">
+            <canvas #categoryChart></canvas>
+          </div>
+        </div>
+      </div>
+
+      <div class="bottom-grid">
+        <div class="card card-pad">
+          <div class="section-heading"><h3>{{ 'adm.lowStockTitle' | t }}</h3></div>
+          @if (!overview().low_stock_products?.length) {
+            <div class="alert alert-success">All products are comfortably stocked!</div>
+          } @else {
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead><tr><th>{{ 'tbl.product' | t }}</th><th>{{ 'tbl.qtyLeft' | t }}</th><th>{{ 'tbl.threshold' | t }}</th><th>{{ 'tbl.status' | t }}</th></tr></thead>
+                <tbody>
+                  @for (p of overview().low_stock_products; track p.id) {
+                    <tr>
+                      <td><strong>{{ 'prod.' + p.name | t:p.name }}</strong> ({{ p.unit_size }})</td>
+                      <td class="mono-num">{{ p.stock_qty }}</td>
+                      <td class="mono-num">{{ p.low_stock_threshold }}</td>
+                      <td><span [class]="getStockClass(p.status)"><span class="badge-dot"></span> {{ 'status.' + p.status | t:p.status }}</span></td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+        </div>
+
+        <div class="card card-pad">
+          <div class="section-heading"><h3>{{ 'adm.recentActivity' | t }}</h3></div>
+          <div class="activity-feed">
+            @for (a of overview().recent_activity; track a.id) {
+              <div class="act-row">
+                <div class="act-dot"></div>
+                <div>
+                  <strong>{{ a.action }}</strong> — {{ a.details }}
+                  <small class="text-muted">{{ a.actor_name }} ({{ a.actor_role }}) · {{ a.created_at | date:'short' }}</small>
+                </div>
+              </div>
+            }
+          </div>
+        </div>
+      </div>
+    }
+
+    <!-- TAB 2: PRODUCTS & PLANS -->
+    @if (activeTab() === 'products') {
+      <div class="card card-pad" style="margin-bottom:20px;">
+        <div class="section-heading">
+          <h2>{{ 'adm.prodMgmtTitle' | t }}</h2>
+          <button class="btn btn-primary btn-sm" (click)="openAddProduct()">{{ 'adm.addDairyProd' | t }}</button>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr><th>{{ 'tbl.product' | t }}</th><th>{{ 'tbl.category' | t }}</th><th>{{ 'tbl.unit' | t }}</th><th>{{ 'tbl.price' | t }}</th><th>{{ 'tbl.stockQty' | t }}</th><th>{{ 'tbl.expiryDate' | t }}</th><th>{{ 'tbl.status' | t }}</th><th class="text-right">{{ 'tbl.actions' | t }}</th></tr>
+            </thead>
+            <tbody>
+              @for (p of products(); track p.id) {
+                <tr>
+                  <td>
+                    <div class="prod-cell">
+                      <img [src]="p.image_url || '/images/cow-milk.jpg'" [alt]="p.name" />
+                      <strong>{{ 'prod.' + p.name | t:p.name }}</strong>
+                    </div>
+                  </td>
+                  <td>{{ 'cat.' + p.category | t:p.category }}</td>
+                  <td>{{ p.unit_size }}</td>
+                  <td class="mono-num"><strong>₹{{ p.price }}</strong></td>
+                  <td class="mono-num">{{ p.stock_qty }}</td>
+                  <td class="mono-num">{{ p.expiry_date }}</td>
+                  <td><span [class]="getStockClass(p.status)"><span class="badge-dot"></span> {{ 'status.' + p.status | t:p.status }}</span></td>
+                  <td class="text-right">
+                    <div style="display:flex;gap:6px;justify-content:flex-end;">
+                      <button class="btn btn-soft btn-sm" (click)="openEditProduct(p)">{{ 'adm.edit' | t }}</button>
+                      <button class="btn btn-danger-soft btn-sm" (click)="deleteProduct(p)">{{ 'adm.delete' | t }}</button>
+                    </div>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card card-pad">
+        <div class="section-heading">
+          <h2>Subscription Plans &amp; Discounts</h2>
+          <button class="btn btn-fresh btn-sm" (click)="planModalOpen.set(true)">+ New Plan</button>
+        </div>
+        <div class="plan-admin-grid">
+          @for (pl of plans(); track pl.id) {
+            <div class="plan-mini">
+              <div style="display:flex;justify-content:space-between;align-items:center;">
+                <strong>{{ pl.name }}</strong>
+                <span class="badge badge-success">{{ pl.discount_percent }}% Off</span>
+              </div>
+              <small class="text-muted">{{ pl.frequency }} · Est. ₹{{ pl.monthly_price_estimate }}/mo</small>
+              <p>{{ pl.description }}</p>
+              <button class="btn btn-danger-soft btn-sm" (click)="deletePlan(pl)">Remove Plan</button>
+            </div>
+          }
+        </div>
+      </div>
+    }
+
+    <!-- TAB 3: USERS & ROLES -->
+    @if (activeTab() === 'users') {
+      <div class="bottom-grid" style="grid-template-columns:1.35fr 0.65fr;">
+        <div class="card card-pad">
+          <div class="section-heading">
+            <h2>Users &amp; Role Management</h2>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+              <div class="pill-tabs">
+                <button [class.active]="roleFilter() === 'all'" (click)="filterUsers('all')">All</button>
+                <button [class.active]="roleFilter() === 'storekeeper'" (click)="filterUsers('storekeeper')">Storekeepers</button>
+                <button [class.active]="roleFilter() === 'customer'" (click)="filterUsers('customer')">Customers</button>
+              </div>
+              <button class="btn btn-fresh btn-sm" (click)="skModalOpen.set(true)">+ Create Storekeeper</button>
+            </div>
+          </div>
+
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr><th>Name</th><th>Email</th><th>Role</th><th>Status</th><th class="text-right">Action</th></tr>
+              </thead>
+              <tbody>
+                @for (u of users(); track u.id) {
+                  <tr>
+                    <td>
+                      <strong>{{ u.name }}</strong><br />
+                      <small class="text-muted">{{ u.phone }}</small>
+                    </td>
+                    <td>{{ u.email }}</td>
+                    <td><span class="badge badge-info">{{ u.role | titlecase }}</span></td>
+                    <td>
+                      <span class="badge" [class.badge-success]="u.status === 'active'" [class.badge-danger]="u.status !== 'active'">
+                        {{ u.status | titlecase }}
+                      </span>
+                    </td>
+                    <td class="text-right">
+                      @if (u.role !== 'admin') {
+                        <button
+                          class="btn btn-sm"
+                          [class.btn-danger-soft]="u.status === 'active'"
+                          [class.btn-fresh]="u.status !== 'active'"
+                          (click)="toggleUserStatus(u)"
+                        >
+                          {{ u.status === 'active' ? 'Deactivate' : 'Activate' }}
+                        </button>
+                      } @else {
+                        <span class="text-muted" style="font-size:0.78rem;">Protected</span>
+                      }
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card card-pad">
+          <div class="section-heading"><h3>Audit Activity Logs</h3></div>
+          <div class="activity-feed" style="max-height:460px;overflow-y:auto;">
+            @for (a of activityLogs(); track a.id) {
+              <div class="act-row">
+                <div class="act-dot"></div>
+                <div>
+                  <strong>{{ a.action }}</strong> — {{ a.details }}
+                  <small class="text-muted">{{ a.actor_name }} · {{ a.created_at | date:'short' }}</small>
+                </div>
+              </div>
+            }
+          </div>
+        </div>
+      </div>
+    }
+
+    <!-- TAB 4: REPORTS & BILLING -->
+    @if (activeTab() === 'reports') {
+      <div class="bottom-grid" style="margin-bottom:20px;">
+        <div class="card card-pad">
+          <div class="section-heading">
+            <h2>Daily Sales Report</h2>
+            <button class="btn btn-outline btn-sm" (click)="exportSalesCsv()">⬇ Export CSV</button>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead><tr><th>Date</th><th>Orders</th><th>Revenue</th><th>Paid</th><th>Unpaid</th></tr></thead>
+              <tbody>
+                @for (r of reports().daily_sales; track r.date) {
+                  <tr>
+                    <td class="mono-num"><strong>{{ r.date }}</strong></td>
+                    <td class="mono-num">{{ r.orders }}</td>
+                    <td class="mono-num">₹{{ r.revenue | number:'1.2-2' }}</td>
+                    <td class="mono-num" style="color:var(--green-600);">₹{{ r.paid | number:'1.2-2' }}</td>
+                    <td class="mono-num" style="color:var(--amber-600);">₹{{ r.unpaid | number:'1.2-2' }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card card-pad">
+          <div class="section-heading"><h2>Unpaid Customer Dues</h2></div>
+          @if (!reports().unpaid_customer_dues?.length) {
+            <div class="alert alert-success">Zero outstanding customer dues!</div>
+          } @else {
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead><tr><th>Customer</th><th>Invoices</th><th>Total Due</th><th class="text-right">Action</th></tr></thead>
+                <tbody>
+                  @for (d of reports().unpaid_customer_dues; track d.customer_id) {
+                    <tr>
+                      <td><strong>{{ d.customer_name }}</strong><br /><small class="text-muted">{{ d.customer_phone }}</small></td>
+                      <td>{{ d.unpaid_orders_count }}</td>
+                      <td class="mono-num" style="color:var(--red-600);font-weight:700;">₹{{ d.total_due | number:'1.2-2' }}</td>
+                      <td class="text-right">
+                        <button class="btn btn-fresh btn-sm" (click)="settleDueOrder(d.order_ids)">Mark Paid</button>
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+        </div>
+      </div>
+
+      <div class="card card-pad">
+        <div class="section-heading"><h2>Stock Movement History</h2></div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead><tr><th>Time</th><th>Actor</th><th>Action</th><th>Details</th></tr></thead>
+            <tbody>
+              @for (m of reports().stock_movements; track m.id) {
+                <tr>
+                  <td class="mono-num">{{ m.created_at | date:'short' }}</td>
+                  <td>{{ m.actor_name }} ({{ m.actor_role }})</td>
+                  <td><span class="badge badge-info">{{ m.action }}</span></td>
+                  <td>{{ m.details }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </div>
+    }
+  </main>
+</div>
+
+<!-- Product Add/Edit Modal -->
+@if (productModalOpen()) {
+  <div class="modal-backdrop" (click)="productModalOpen.set(false)">
+    <div class="modal-panel" (click)="$event.stopPropagation()">
+      <div class="modal-header">
+        <h3>{{ editingProductId() ? 'Edit Product' : 'Add Dairy Product' }}</h3>
+        <button class="icon-close" (click)="productModalOpen.set(false)">✕</button>
+      </div>
+      <div class="form-grid">
+        <div class="field"><label>Product Name</label><input [(ngModel)]="productForm.name" /></div>
+        <div class="field">
+          <label>Category</label>
+          <select [(ngModel)]="productForm.category">
+            <option>Cow Milk</option>
+            <option>Buffalo Milk</option>
+            <option>Curd</option>
+            <option>Ghee</option>
+            <option>Butter</option>
+            <option>Paneer</option>
+            <option>Buttermilk</option>
+          </select>
+        </div>
+        <div class="field"><label>Unit Size (e.g. 500ml, 1L, 500g)</label><input [(ngModel)]="productForm.unit_size" /></div>
+        <div class="field"><label>Price (₹)</label><input type="number" min="1" [(ngModel)]="productForm.price" /></div>
+        <div class="field"><label>Initial Stock Qty</label><input type="number" min="0" [(ngModel)]="productForm.stock_qty" /></div>
+        <div class="field"><label>Low Stock Threshold</label><input type="number" min="0" [(ngModel)]="productForm.low_stock_threshold" /></div>
+      </div>
+      <div class="field"><label>Expiry Date</label><input type="date" [(ngModel)]="productForm.expiry_date" /></div>
+      <div class="field"><label>Description</label><textarea rows="2" [(ngModel)]="productForm.description"></textarea></div>
+      <div style="display:flex;gap:10px;justify-content:flex-end;">
+        <button class="btn btn-outline" (click)="productModalOpen.set(false)">Cancel</button>
+        <button class="btn btn-primary" (click)="saveProduct()">Save Product</button>
+      </div>
+    </div>
+  </div>
+}
+
+<!-- New Plan Modal -->
+@if (planModalOpen()) {
+  <div class="modal-backdrop" (click)="planModalOpen.set(false)">
+    <div class="modal-panel" (click)="$event.stopPropagation()">
+      <div class="modal-header">
+        <h3>Create Subscription Plan</h3>
+        <button class="icon-close" (click)="planModalOpen.set(false)">✕</button>
+      </div>
+      <div class="form-grid">
+        <div class="field"><label>Plan Name</label><input [(ngModel)]="planForm.name" /></div>
+        <div class="field">
+          <label>Frequency</label>
+          <select [(ngModel)]="planForm.frequency">
+            <option>Daily</option>
+            <option>Alternate-Day</option>
+            <option>Weekly</option>
+          </select>
+        </div>
+        <div class="field"><label>Discount (%)</label><input type="number" min="0" max="50" [(ngModel)]="planForm.discount_percent" /></div>
+        <div class="field"><label>Est. Monthly Price (₹)</label><input type="number" min="1" [(ngModel)]="planForm.monthly_price_estimate" /></div>
+      </div>
+      <div class="field"><label>Badge (e.g. Best Value)</label><input [(ngModel)]="planForm.badge" /></div>
+      <div class="field"><label>Description</label><textarea rows="2" [(ngModel)]="planForm.description"></textarea></div>
+      <div class="field"><label>Highlights (one per line)</label><textarea rows="3" [(ngModel)]="planForm.highlightsText"></textarea></div>
+      <div style="display:flex;gap:10px;justify-content:flex-end;">
+        <button class="btn btn-outline" (click)="planModalOpen.set(false)">Cancel</button>
+        <button class="btn btn-fresh" (click)="savePlan()">Create Plan</button>
+      </div>
+    </div>
+  </div>
+}
+
+<!-- Create Storekeeper Modal -->
+@if (skModalOpen()) {
+  <div class="modal-backdrop" (click)="skModalOpen.set(false)">
+    <div class="modal-panel" (click)="$event.stopPropagation()">
+      <div class="modal-header">
+        <h3>Create Storekeeper Account</h3>
+        <button class="icon-close" (click)="skModalOpen.set(false)">✕</button>
+      </div>
+      <div class="form-grid">
+        <div class="field"><label>Full Name</label><input [(ngModel)]="skForm.name" placeholder="Karan Patel" /></div>
+        <div class="field"><label>Phone</label><input [(ngModel)]="skForm.phone" placeholder="+91 98765 55555" /></div>
+      </div>
+      <div class="field"><label>Email</label><input type="email" [(ngModel)]="skForm.email" placeholder="karan@puremeadow.com" /></div>
+      <div class="field"><label>Temporary Password</label><input type="password" [(ngModel)]="skForm.password" placeholder="Min 6 characters" /></div>
+      <div class="field"><label>Unit / Address</label><input [(ngModel)]="skForm.address" /></div>
+      <div style="display:flex;gap:10px;justify-content:flex-end;">
+        <button class="btn btn-outline" (click)="skModalOpen.set(false)">Cancel</button>
+        <button class="btn btn-fresh" (click)="createStorekeeper()">Create Account</button>
+      </div>
+    </div>
+  </div>
+}

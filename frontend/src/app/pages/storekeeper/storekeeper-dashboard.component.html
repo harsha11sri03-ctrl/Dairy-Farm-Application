@@ -1,0 +1,479 @@
+<div class="dash-shell">
+  <!-- Sidebar -->
+  <aside class="dash-sidebar">
+    <a routerLink="/" class="dash-brand">
+      <div class="brand-mark">PM</div>
+      <div class="brand-text">
+        <strong>Healthy Morning</strong>
+        <span>{{ 'sk.hub' | t }}</span>
+      </div>
+    </a>
+
+    <nav class="dash-nav">
+      <button class="nav-item" [class.active]="activeTab() === 'inventory'" (click)="activeTab.set('inventory')">
+        <span class="nav-icon">📦</span> {{ 'sk.inventory' | t }}
+        @if (overview().low_stock_count > 0) {
+          <span class="nav-count">{{ overview().low_stock_count }}</span>
+        }
+      </button>
+      <button class="nav-item" [class.active]="activeTab() === 'milk'" (click)="activeTab.set('milk')">
+        <span class="nav-icon">🥛</span> {{ 'sk.milk' | t }}
+      </button>
+      <button class="nav-item" [class.active]="activeTab() === 'orders'" (click)="activeTab.set('orders')">
+        <span class="nav-icon">🚚</span> {{ 'sk.orders' | t }}
+        <span class="nav-count">{{ overview().pending_orders }}</span>
+      </button>
+      <button class="nav-item" [class.active]="activeTab() === 'wastage'" (click)="activeTab.set('wastage')">
+        <span class="nav-icon">⚠️</span> {{ 'sk.wastage' | t }}
+      </button>
+    </nav>
+
+    <div class="dash-user-card">
+      @if (auth.currentUser(); as u) {
+        <div class="user-meta">
+          <div class="avatar">{{ getInitials(u.name) }}</div>
+          <div>
+            <strong>{{ u.name }}</strong>
+            <small>{{ 'sk.roleLabel' | t }}</small>
+          </div>
+        </div>
+      }
+      <button class="btn btn-outline btn-sm" (click)="auth.logout()">{{ 'nav.signout' | t }}</button>
+    </div>
+  </aside>
+
+  <!-- Main Workspace -->
+  <main class="dash-main">
+    <div class="dash-header">
+      <div>
+        <h1>{{ 'sk.title' | t }}</h1>
+        <p>{{ 'sk.sub' | t }}</p>
+      </div>
+      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+        <app-language-switcher></app-language-switcher>
+        <button class="btn btn-primary" (click)="openDailyDeliveryList()">
+          {{ 'sk.deliveryBtn' | t }}
+        </button>
+      </div>
+    </div>
+
+    @if (message()) {
+      <div class="alert alert-success">{{ message() }}</div>
+    }
+    @if (errorMsg()) {
+      <div class="alert alert-danger">{{ errorMsg() }}</div>
+    }
+
+    <!-- KPI Cards (All Clickable!) -->
+    <section class="kpi-grid">
+      <button type="button" class="kpi-card kpi-action" (click)="activeTab.set('milk')">
+        <div class="kpi-top">
+          <span>{{ 'sk.kpiRawMilk' | t }}</span>
+          <span class="kpi-icon" style="background:var(--sky-50);">🥛</span>
+        </div>
+        <div class="kpi-value">{{ overview().today_milk_liters }} L</div>
+        <div class="kpi-sub kpi-link">AM: {{ overview().morning_milk_liters }}L · PM: {{ overview().evening_milk_liters }}L →</div>
+      </button>
+      <button type="button" class="kpi-card kpi-action" (click)="activeTab.set('inventory')">
+        <div class="kpi-top">
+          <span>{{ 'sk.kpiLowStock' | t }}</span>
+          <span class="kpi-icon" style="background:var(--amber-50);">🔔</span>
+        </div>
+        <div class="kpi-value">{{ overview().low_stock_count }}</div>
+        <div class="kpi-sub" [class.kpi-link-amber]="overview().low_stock_count > 0 || overview().expiring_soon_count > 0">
+          {{ overview().expiring_soon_count }} {{ 'sk.expiringSoon' | t }} →
+        </div>
+      </button>
+      <button type="button" class="kpi-card kpi-action" (click)="activeTab.set('orders')">
+        <div class="kpi-top">
+          <span>{{ 'sk.kpiFulfillment' | t }}</span>
+          <span class="kpi-icon" style="background:var(--green-50);">🚚</span>
+        </div>
+        <div class="kpi-value">{{ overview().pending_orders + overview().packed_orders }}</div>
+        <div class="kpi-sub kpi-link-green">{{ overview().pending_orders }} {{ 'sk.pending' | t }} · {{ overview().packed_orders }} {{ 'sk.packed' | t }} →</div>
+      </button>
+      <button type="button" class="kpi-card kpi-action" (click)="activeTab.set('wastage')">
+        <div class="kpi-top">
+          <span>{{ 'sk.kpiWastage' | t }}</span>
+          <span class="kpi-icon" style="background:var(--red-50);">⚠️</span>
+        </div>
+        <div class="kpi-value">{{ overview().today_wastage_units }}</div>
+        <div class="kpi-sub kpi-link">{{ 'sk.unitsDeducted' | t }} →</div>
+      </button>
+    </section>
+
+    <!-- TAB 1: INVENTORY & STOCK -->
+    @if (activeTab() === 'inventory') {
+      @if (overview().low_stock_items?.length > 0) {
+        <div class="alert alert-warning">
+          <span>
+            <strong>{{ 'sk.lowStockAlerts' | t }}:</strong>
+            @for (ls of overview().low_stock_items; track ls.id; let last = $last) {
+              {{ 'prod.' + ls.name | t:ls.name }} ({{ ls.unit_size }}: {{ ls.stock_qty }} {{ 'sk.left' | t }}){{ last ? '' : ' · ' }}
+            }
+          </span>
+        </div>
+      }
+
+      <div class="card card-pad">
+        <div class="section-heading">
+          <h2>{{ 'sk.invTitle' | t }}</h2>
+          <span class="text-muted">{{ products().length }} {{ 'sk.skusTracked' | t }}</span>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>{{ 'tbl.product' | t }}</th>
+                <th>{{ 'tbl.category' | t }}</th>
+                <th>{{ 'tbl.unit' | t }}</th>
+                <th>{{ 'tbl.price' | t }}</th>
+                <th>{{ 'tbl.stockQty' | t }}</th>
+                <th>{{ 'tbl.threshold' | t }}</th>
+                <th>{{ 'tbl.expiryDate' | t }}</th>
+                <th>{{ 'tbl.status' | t }}</th>
+                <th class="text-right">{{ 'tbl.action' | t }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (p of products(); track p.id) {
+                <tr>
+                  <td>
+                    <div class="prod-cell">
+                      <img [src]="p.image_url || '/images/cow-milk.jpg'" [alt]="p.name" />
+                      <strong>{{ 'prod.' + p.name | t:p.name }}</strong>
+                    </div>
+                  </td>
+                  <td>{{ 'cat.' + p.category | t:p.category }}</td>
+                  <td>{{ p.unit_size }}</td>
+                  <td class="mono-num">₹{{ p.price }}</td>
+                  <td class="mono-num"><strong>{{ p.stock_qty }}</strong></td>
+                  <td class="mono-num">{{ p.low_stock_threshold }}</td>
+                  <td class="mono-num">{{ p.expiry_date }}</td>
+                  <td><span [class]="getStockClass(p.status)"><span class="badge-dot"></span> {{ 'status.' + p.status | t:p.status }}</span></td>
+                  <td class="text-right">
+                    <button class="btn btn-soft btn-sm" (click)="openStockModal(p)">{{ 'sk.updateStock' | t }}</button>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </div>
+    }
+
+    <!-- TAB 2: MILK COLLECTION & PRODUCTION -->
+    @if (activeTab() === 'milk') {
+      <div class="split-layout">
+        <div class="card card-pad">
+          <div class="section-heading"><h2>{{ 'sk.logMilkTitle' | t }}</h2></div>
+          <form (ngSubmit)="submitMilkLog()">
+            <div class="form-grid">
+              <div class="field">
+                <label>{{ 'tbl.date' | t }}</label>
+                <input type="date" name="date" [(ngModel)]="milkForm.date" required />
+              </div>
+              <div class="field">
+                <label>{{ 'tbl.session' | t }}</label>
+                <select name="session" [(ngModel)]="milkForm.session">
+                  <option value="Morning">{{ 'status.Morning' | t }}</option>
+                  <option value="Evening">{{ 'status.Evening' | t }}</option>
+                </select>
+              </div>
+              <div class="field">
+                <label>{{ 'tbl.rawMilk' | t }} (L)</label>
+                <input type="number" name="raw_milk_liters" min="1" step="0.5" [(ngModel)]="milkForm.raw_milk_liters" required />
+              </div>
+              <div class="field">
+                <label>{{ 'tbl.fat' | t }}</label>
+                <input type="number" name="fat_percent" min="1" max="12" step="0.1" [(ngModel)]="milkForm.fat_percent" required />
+              </div>
+            </div>
+
+            <h4 class="sub-label">{{ 'tbl.byproducts' | t }}</h4>
+            <div class="form-grid-3">
+              <div class="field">
+                <label>{{ 'cat.Curd' | t }} (kg)</label>
+                <input type="number" name="curd" min="0" step="0.5" [(ngModel)]="milkForm.byproducts_made.curd_kg" />
+              </div>
+              <div class="field">
+                <label>{{ 'cat.Paneer' | t }} (kg)</label>
+                <input type="number" name="paneer" min="0" step="0.5" [(ngModel)]="milkForm.byproducts_made.paneer_kg" />
+              </div>
+              <div class="field">
+                <label>{{ 'cat.Ghee' | t }} (L)</label>
+                <input type="number" name="ghee" min="0" step="0.5" [(ngModel)]="milkForm.byproducts_made.ghee_l" />
+              </div>
+              <div class="field">
+                <label>{{ 'cat.Butter' | t }} (kg)</label>
+                <input type="number" name="butter" min="0" step="0.5" [(ngModel)]="milkForm.byproducts_made.butter_kg" />
+              </div>
+              <div class="field">
+                <label>{{ 'cat.Buttermilk' | t }} (L)</label>
+                <input type="number" name="bm" min="0" step="0.5" [(ngModel)]="milkForm.byproducts_made.buttermilk_l" />
+              </div>
+            </div>
+
+            <div class="field">
+              <label>Quality Notes</label>
+              <textarea name="notes" rows="2" [(ngModel)]="milkForm.notes" placeholder="Lactometer check, chilling temp..."></textarea>
+            </div>
+            <button type="submit" class="btn btn-fresh">{{ 'sk.saveEntry' | t }}</button>
+          </form>
+        </div>
+
+        <div class="card card-pad">
+          <div class="section-heading"><h2>{{ 'sk.recentMilkTitle' | t }}</h2></div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>{{ 'tbl.date' | t }}</th>
+                  <th>{{ 'tbl.session' | t }}</th>
+                  <th>{{ 'tbl.rawMilk' | t }}</th>
+                  <th>{{ 'tbl.fat' | t }}</th>
+                  <th>{{ 'tbl.byproducts' | t }}</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (log of milkLogs(); track log.id) {
+                  <tr>
+                    <td class="mono-num">{{ log.date }}</td>
+                    <td><span class="badge" [class.badge-info]="log.session === 'Morning'" [class.badge-neutral]="log.session === 'Evening'">{{ 'status.' + log.session | t:log.session }}</span></td>
+                    <td class="mono-num"><strong>{{ log.raw_milk_liters }} L</strong></td>
+                    <td class="mono-num">{{ log.fat_percent }}%</td>
+                    <td class="bp-cell">
+                      {{ 'cat.Curd' | t }} {{ log.byproducts_made.curd_kg }}kg · {{ 'cat.Paneer' | t }} {{ log.byproducts_made.paneer_kg }}kg · {{ 'cat.Ghee' | t }} {{ log.byproducts_made.ghee_l }}L · {{ 'cat.Butter' | t }} {{ log.byproducts_made.butter_kg }}kg
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    }
+
+    <!-- TAB 3: ORDER FULFILLMENT QUEUE -->
+    @if (activeTab() === 'orders') {
+      <div class="card card-pad">
+        <div class="section-heading">
+          <h2>{{ 'sk.queueTitle' | t }}</h2>
+          <div class="pill-tabs">
+            @for (st of ['All', 'Pending', 'Packed', 'Out for Delivery', 'Delivered']; track st) {
+              <button [class.active]="orderStatusFilter() === st" (click)="filterOrders(st)">{{ 'status.' + st | t:st }}</button>
+            }
+          </div>
+        </div>
+
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>{{ 'tbl.orderNo' | t }}</th>
+                <th>{{ 'tbl.customer' | t }}</th>
+                <th>{{ 'tbl.slot' | t }}</th>
+                <th>{{ 'tbl.items' | t }}</th>
+                <th>{{ 'tbl.amount' | t }}</th>
+                <th>{{ 'tbl.status' | t }}</th>
+                <th class="text-right">{{ 'tbl.advanceStatus' | t }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (o of orders(); track o.id) {
+                <tr>
+                  <td><strong>{{ o.order_number }}</strong></td>
+                  <td>
+                    <div>{{ o.customer_name }}</div>
+                    <small class="text-muted">{{ o.delivery_address }}</small>
+                  </td>
+                  <td><span class="badge badge-info">{{ 'status.' + o.delivery_slot | t:o.delivery_slot }}</span></td>
+                  <td>
+                    @for (it of o.items; track it.product_id; let last = $last) {
+                      {{ it.qty }}× {{ 'prod.' + it.name | t:it.name }} ({{ it.unit_size }}){{ last ? '' : ', ' }}
+                    }
+                  </td>
+                  <td class="mono-num">₹{{ o.total_amount | number:'1.0-0' }}</td>
+                  <td><span [class]="getOrderBadgeClass(o.status)">{{ 'status.' + o.status | t:o.status }}</span></td>
+                  <td class="text-right">
+                    <div class="action-btns">
+                      @if (o.status === 'Pending') {
+                        <button class="btn btn-soft btn-sm" (click)="setOrderStatus(o, 'Packed')">{{ 'sk.markPacked' | t }}</button>
+                      }
+                      @if (o.status === 'Packed') {
+                        <button class="btn btn-primary btn-sm" (click)="setOrderStatus(o, 'Out for Delivery')">{{ 'sk.dispatch' | t }}</button>
+                      }
+                      @if (o.status === 'Out for Delivery') {
+                        <button class="btn btn-fresh btn-sm" (click)="setOrderStatus(o, 'Delivered')">{{ 'sk.delivered' | t }}</button>
+                      }
+                      @if (o.status === 'Delivered') {
+                        <span class="text-muted" style="font-size:0.8rem;">{{ 'sk.completed' | t }}</span>
+                      }
+                    </div>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </div>
+    }
+
+    <!-- TAB 4: WASTAGE / SPOILAGE LOG -->
+    @if (activeTab() === 'wastage') {
+      <div class="split-layout">
+        <div class="card card-pad">
+          <div class="section-heading"><h2>{{ 'sk.wastageTitle' | t }}</h2></div>
+          <p class="text-muted" style="margin-top:0;font-size:0.86rem;">
+            Logging expired or damaged items automatically deducts the quantity from live inventory.
+          </p>
+          <form (ngSubmit)="submitWastage()">
+            <div class="field">
+              <label>{{ 'tbl.product' | t }}</label>
+              <select name="product_id" [(ngModel)]="wastageForm.product_id" required>
+                @for (p of products(); track p.id) {
+                  <option [value]="p.id">{{ 'prod.' + p.name | t:p.name }} ({{ p.unit_size }}) — {{ p.stock_qty }} {{ 'sk.left' | t }}</option>
+                }
+              </select>
+            </div>
+            <div class="form-grid">
+              <div class="field">
+                <label>{{ 'tbl.qty' | t }}</label>
+                <input type="number" name="qty" min="1" [(ngModel)]="wastageForm.qty" required />
+              </div>
+              <div class="field">
+                <label>{{ 'tbl.date' | t }}</label>
+                <input type="date" name="date" [(ngModel)]="wastageForm.date" required />
+              </div>
+            </div>
+            <div class="field">
+              <label>{{ 'tbl.reason' | t }}</label>
+              <select name="reason" [(ngModel)]="wastageForm.reason">
+                <option value="Expired">Expired</option>
+                <option value="Damaged Packaging">Damaged Packaging</option>
+                <option value="Spillage">Spillage</option>
+                <option value="Quality Hold">Quality Hold</option>
+                <option value="Temperature Issue">Temperature Issue</option>
+                <option value="Other">Other</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>Notes</label>
+              <textarea name="notes" rows="2" [(ngModel)]="wastageForm.notes" placeholder="Batch details or observations..."></textarea>
+            </div>
+            <button type="submit" class="btn btn-primary">{{ 'sk.wastageBtn' | t }}</button>
+          </form>
+        </div>
+
+        <div class="card card-pad">
+          <div class="section-heading"><h2>{{ 'sk.wastageHistory' | t }}</h2></div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr><th>{{ 'tbl.date' | t }}</th><th>{{ 'tbl.product' | t }}</th><th>{{ 'tbl.qty' | t }}</th><th>{{ 'tbl.reason' | t }}</th><th>{{ 'tbl.loggedBy' | t }}</th></tr>
+              </thead>
+              <tbody>
+                @for (w of wastageLogs(); track w.id) {
+                  <tr>
+                    <td class="mono-num">{{ w.date }}</td>
+                    <td><strong>{{ w.product_name }}</strong> ({{ w.unit_size }})</td>
+                    <td class="mono-num" style="color:var(--red-600);font-weight:700;">−{{ w.qty }}</td>
+                    <td><span class="badge badge-danger">{{ w.reason }}</span></td>
+                    <td>{{ w.logged_by }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    }
+  </main>
+</div>
+
+<!-- Stock Edit Modal -->
+@if (editingProduct(); as ep) {
+  <div class="modal-backdrop" (click)="editingProduct.set(null)">
+    <div class="modal-panel" (click)="$event.stopPropagation()">
+      <div class="modal-header">
+        <h3>Update Stock · {{ ep.name }} ({{ ep.unit_size }})</h3>
+        <button class="icon-close" (click)="editingProduct.set(null)">✕</button>
+      </div>
+      <div class="form-grid">
+        <div class="field">
+          <label>Available Stock Quantity</label>
+          <input type="number" min="0" [(ngModel)]="stockEdit.stock_qty" />
+        </div>
+        <div class="field">
+          <label>Low Stock Alert Threshold</label>
+          <input type="number" min="0" [(ngModel)]="stockEdit.low_stock_threshold" />
+        </div>
+      </div>
+      <div class="field">
+        <label>Batch Expiry Date</label>
+        <input type="date" [(ngModel)]="stockEdit.expiry_date" />
+      </div>
+      <div style="display:flex;gap:10px;justify-content:flex-end;">
+        <button class="btn btn-outline" (click)="editingProduct.set(null)">Cancel</button>
+        <button class="btn btn-fresh" (click)="saveStock()">Save Stock Update</button>
+      </div>
+    </div>
+  </div>
+}
+
+<!-- Daily Delivery List Modal -->
+@if (deliveryListOpen() && deliveryList(); as dl) {
+  <div class="modal-backdrop" (click)="deliveryListOpen.set(false)">
+    <div class="modal-panel" style="max-width:720px;" (click)="$event.stopPropagation()">
+      <div class="modal-header">
+        <h3>Daily Delivery List · {{ dl.date }} ({{ dl.total_orders }} Active Orders)</h3>
+        <button class="icon-close" (click)="deliveryListOpen.set(false)">✕</button>
+      </div>
+
+      <h4 class="slot-head sky">🌅 Morning Slot ({{ dl.morning_slot.length }})</h4>
+      @if (dl.morning_slot.length === 0) {
+        <p class="text-muted">No pending morning deliveries.</p>
+      } @else {
+        <table class="data-table">
+          <thead><tr><th>Order</th><th>Customer</th><th>Address</th><th>Items</th><th>Status</th></tr></thead>
+          <tbody>
+            @for (o of dl.morning_slot; track o.id) {
+              <tr>
+                <td><strong>{{ o.order_number }}</strong></td>
+                <td>{{ o.customer_name }}<br /><small class="text-muted">{{ o.customer_phone }}</small></td>
+                <td>{{ o.delivery_address }}</td>
+                <td>@for (it of o.items; track it.product_id; let last = $last) { {{ it.qty }}× {{ it.name }}{{ last ? '' : ', ' }} }</td>
+                <td><span [class]="getOrderBadgeClass(o.status)">{{ o.status }}</span></td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      }
+
+      <h4 class="slot-head green" style="margin-top:18px;">🌇 Evening Slot ({{ dl.evening_slot.length }})</h4>
+      @if (dl.evening_slot.length === 0) {
+        <p class="text-muted">No pending evening deliveries.</p>
+      } @else {
+        <table class="data-table">
+          <thead><tr><th>Order</th><th>Customer</th><th>Address</th><th>Items</th><th>Status</th></tr></thead>
+          <tbody>
+            @for (o of dl.evening_slot; track o.id) {
+              <tr>
+                <td><strong>{{ o.order_number }}</strong></td>
+                <td>{{ o.customer_name }}<br /><small class="text-muted">{{ o.customer_phone }}</small></td>
+                <td>{{ o.delivery_address }}</td>
+                <td>@for (it of o.items; track it.product_id; let last = $last) { {{ it.qty }}× {{ it.name }}{{ last ? '' : ', ' }} }</td>
+                <td><span [class]="getOrderBadgeClass(o.status)">{{ o.status }}</span></td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      }
+
+      <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:18px;">
+        <button class="btn btn-outline" (click)="printDeliveryList()">Print Sheet</button>
+        <button class="btn btn-primary" (click)="deliveryListOpen.set(false)">Close</button>
+      </div>
+    </div>
+  </div>
+}

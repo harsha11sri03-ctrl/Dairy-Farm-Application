@@ -1,0 +1,180 @@
+.auth-page {
+  min-height: 100vh;
+  display: grid;
+  grid-template-columns: 1.05fr 1fr;
+  background: var(--bg-cream);
+
+  @media (max-width: 900px) {
+    grid-template-columns: 1fr;
+  }
+}
+
+.auth-visual {
+  position: relative;
+  padding: 36px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  background: linear-gradient(155deg, rgba(2, 132, 199, 0.86), rgba(5, 150, 105, 0.82)),
+              url('/images/hero-dairy.jpg') center/cover no-repeat;
+  color: #fff;
+
+  @media (max-width: 900px) {
+    display: none;
+  }
+
+  .brand-mark {
+    background: rgba(255, 255, 255, 0.22);
+    backdrop-filter: blur(8px);
+    box-shadow: none;
+    border: 1px solid rgba(255, 255, 255, 0.35);
+  }
+
+  .brand-text strong {
+    color: #fff;
+  }
+  .brand-text span {
+    color: rgba(255, 255, 255, 0.85);
+  }
+
+  .visual-copy {
+    max-width: 440px;
+
+    h2 {
+      color: #fff;
+      font-size: 2.1rem;
+      font-weight: 800;
+      line-height: 1.15;
+      margin-bottom: 12px;
+    }
+
+    p {
+      margin: 0;
+      color: rgba(255, 255, 255, 0.9);
+      font-size: 0.98rem;
+    }
+  }
+
+  .visual-points {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+
+    span {
+      background: rgba(255, 255, 255, 0.16);
+      border: 1px solid rgba(255, 255, 255, 0.28);
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 600;
+    }
+  }
+}
+
+.auth-panel {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  padding: 36px 24px;
+}
+
+.auth-card {
+  width: 100%;
+  max-width: 460px;
+  background: #fff;
+  border: 1px solid var(--border-soft);
+  border-radius: 24px;
+  padding: 32px;
+  box-shadow: var(--shadow-md);
+}
+
+.auth-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.83rem;
+  font-weight: 600;
+  color: var(--sky-600);
+  margin-bottom: 16px;
+
+  &:hover {
+    text-decoration: underline;
+  }
+}
+
+.auth-card h1 {
+  font-size: 1.65rem;
+  font-weight: 800;
+  margin-bottom: 4px;
+}
+
+.auth-sub {
+  color: var(--ink-500);
+  font-size: 0.9rem;
+  margin: 0 0 22px;
+}
+
+.demo-box {
+  margin-top: 22px;
+  padding-top: 18px;
+  border-top: 1px solid #f1ede4;
+
+  .demo-title {
+    font-size: 0.76rem;
+    font-weight: 700;
+    color: var(--ink-500);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    margin-bottom: 10px;
+  }
+}
+
+.demo-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.demo-btn {
+  border: 1px solid var(--border-slate);
+  background: var(--bg-cream);
+  border-radius: 11px;
+  padding: 9px 6px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  text-align: center;
+
+  strong {
+    display: block;
+    font-size: 0.8rem;
+    color: var(--ink-900);
+  }
+  span {
+    font-size: 0.7rem;
+    color: var(--ink-500);
+  }
+
+  &:hover {
+    background: var(--sky-50);
+    border-color: var(--sky-200);
+  }
+}
+
+.auth-switch {
+  text-align: center;
+  margin-top: 18px;
+  font-size: 0.88rem;
+  color: var(--ink-500);
+
+  a {
+    color: var(--sky-600);
+    font-weight: 700;
+
+    &:hover {
+      text-decoration: underline;
+    }
+  }
+}
+
+.w-full { width: 100%; }
