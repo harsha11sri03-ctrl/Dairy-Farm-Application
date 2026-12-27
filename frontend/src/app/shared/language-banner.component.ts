@@ -32,14 +32,14 @@ import { I18nService } from '../core/i18n/i18n.service';
   styles: [`
     .lang-suggest-bar {
       position: fixed;
-      top: 14px;
+      top: calc(10px + env(safe-area-inset-top));
       left: 50%;
       transform: translateX(-50%);
       z-index: 2000;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 14px;
+      gap: 10px;
       flex-wrap: wrap;
       background: rgba(255, 255, 255, 0.98);
       backdrop-filter: blur(10px);
@@ -47,7 +47,7 @@ import { I18nService } from '../core/i18n/i18n.service';
       border-radius: 16px;
       padding: 10px 14px;
       box-shadow: 0 18px 40px rgba(15, 23, 42, 0.16);
-      max-width: min(94vw, 680px);
+      width: min(94vw, 680px);
     }
 
     .lsb-text {

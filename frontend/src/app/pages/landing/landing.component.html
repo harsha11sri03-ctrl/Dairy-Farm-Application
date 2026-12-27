@@ -14,21 +14,34 @@
       <button type="button" (click)="scrollTo('plans')">{{ 'nav.subscriptions' | t }}</button>
       <button type="button" (click)="scrollTo('promise')">{{ 'nav.freshness' | t }}</button>
       <button type="button" (click)="scrollTo('areas')">{{ 'nav.areas' | t }}</button>
+      <div class="mobile-auth-links">
+        @if (auth.currentUser(); as user) {
+          <button class="btn btn-soft" (click)="goDashboard(); mobileMenuOpen.set(false)">
+            {{ user.name }} ({{ user.role | titlecase }})
+          </button>
+          <button class="btn btn-outline" (click)="auth.logout()">{{ 'nav.logout' | t }}</button>
+        } @else {
+          <a routerLink="/login" class="btn btn-outline" (click)="mobileMenuOpen.set(false)">{{ 'nav.login' | t }}</a>
+          <a routerLink="/signup" class="btn btn-primary" (click)="mobileMenuOpen.set(false)">{{ 'nav.signup' | t }}</a>
+        }
+      </div>
     </nav>
 
     <div class="nav-actions">
       <app-language-switcher></app-language-switcher>
-      @if (auth.currentUser(); as user) {
-        <button class="btn btn-soft btn-sm" (click)="goDashboard()">
-          {{ user.name }} ({{ user.role | titlecase }})
-        </button>
-        <button class="btn btn-outline btn-sm" (click)="auth.logout()">{{ 'nav.logout' | t }}</button>
-      } @else {
-        <a routerLink="/login" class="btn btn-outline btn-sm">{{ 'nav.login' | t }}</a>
-        <a routerLink="/signup" class="btn btn-primary btn-sm">{{ 'nav.signup' | t }}</a>
-      }
+      <div class="desktop-auth-links">
+        @if (auth.currentUser(); as user) {
+          <button class="btn btn-soft btn-sm" (click)="goDashboard()">
+            {{ user.name }} ({{ user.role | titlecase }})
+          </button>
+          <button class="btn btn-outline btn-sm" (click)="auth.logout()">{{ 'nav.logout' | t }}</button>
+        } @else {
+          <a routerLink="/login" class="btn btn-outline btn-sm">{{ 'nav.login' | t }}</a>
+          <a routerLink="/signup" class="btn btn-primary btn-sm">{{ 'nav.signup' | t }}</a>
+        }
+      </div>
       <button class="mobile-toggle" type="button" (click)="mobileMenuOpen.set(!mobileMenuOpen())" aria-label="Menu">
-        ☰
+        {{ mobileMenuOpen() ? '✕' : '☰' }}
       </button>
     </div>
   </div>

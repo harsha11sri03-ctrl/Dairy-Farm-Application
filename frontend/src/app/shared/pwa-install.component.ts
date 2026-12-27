@@ -49,6 +49,12 @@ interface BeforeInstallPromptEvent extends Event {
       padding: 10px 14px;
       box-shadow: 0 18px 40px rgba(15, 23, 42, 0.16);
       max-width: min(92vw, 390px);
+      @media (max-width: 960px) {
+        left: 12px;
+        right: 12px;
+        bottom: calc(78px + env(safe-area-inset-bottom));
+        max-width: none;
+      }
     }
 
     .pwa-icon {

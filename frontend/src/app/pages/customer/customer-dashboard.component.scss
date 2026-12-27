@@ -8,18 +8,24 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 6px;
+  flex-wrap: wrap;
 }
 
 .wallet-add-pill {
   background: linear-gradient(135deg, var(--green-500), var(--green-600));
   color: #fff;
-  font-size: 0.74rem;
+  font-size: 0.72rem;
   font-weight: 700;
-  padding: 5px 11px;
+  padding: 4px 9px;
   border-radius: 999px;
   white-space: nowrap;
   box-shadow: 0 4px 10px rgba(16, 185, 129, 0.25);
+
+  @media (max-width: 480px) {
+    font-size: 0.65rem;
+    padding: 3px 7px;
+  }
 }
 
 .wallet-balance-box {
@@ -103,6 +109,9 @@
   &:focus {
     border-color: var(--sky-500);
     box-shadow: 0 0 0 3px rgba(14, 165, 233, 0.14);
+  }
+  @media (max-width: 768px) {
+    width: 100%;
   }
 }
 
@@ -214,7 +223,13 @@
 .order-right {
   text-align: right;
   .order-total { font-size: 1.22rem; display: block; margin-bottom: 6px; }
-  .order-btns { display: flex; gap: 8px; justify-content: flex-end; }
+  .order-btns { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
+
+  @media (max-width: 600px) {
+    width: 100%;
+    text-align: left;
+    .order-btns { justify-content: flex-start; }
+  }
 }
 
 .order-items-line {
@@ -287,6 +302,11 @@
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 12px;
+
+  @media (max-width: 520px) {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
 
   div {
     background: var(--bg-cream);
@@ -480,6 +500,15 @@
   font-weight: 600;
   max-width: min(92vw, 440px);
   animation: toastSlideIn 0.22s ease-out;
+
+  @media (max-width: 960px) {
+    left: 12px;
+    right: 12px;
+    bottom: calc(78px + env(safe-area-inset-bottom));
+    max-width: none;
+    font-size: 0.82rem;
+    padding: 10px 12px;
+  }
 
   &.toast-error {
     background: #991b1b;
@@ -707,6 +736,14 @@
   box-shadow: var(--shadow-lg);
   z-index: 1400;
   overflow: hidden;
+
+  @media (max-width: 640px) {
+    position: fixed;
+    left: 12px;
+    right: 12px;
+    top: calc(68px + env(safe-area-inset-top));
+    width: auto;
+  }
 }
 
 .notif-head {
