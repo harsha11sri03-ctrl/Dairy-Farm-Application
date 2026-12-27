@@ -33,6 +33,7 @@
     {
       "name": "public-catalog",
       "urls": [
+        "https://dairy-farm-application-zbsr.onrender.com/api/public/**",
         "http://127.0.0.1:8000/api/public/**",
         "http://localhost:8000/api/public/**"
       ],

@@ -4,7 +4,7 @@ import { Router } from '@angular/router';
 import { Observable, tap } from 'rxjs';
 import { User } from './models';
 
-export const API_BASE = 'http://127.0.0.1:8000/api';
+export const API_BASE = 'https://dairy-farm-application-zbsr.onrender.com/api';
 
 interface AuthResponse {
   access_token: string;
